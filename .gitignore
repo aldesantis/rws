@@ -1,0 +1,24 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Local data: your Readwise documents, embeddings, judgements and models. Never commit these.
+data/
+features/
+.cache/
+*.joblib
+experiments/data/
+experiments/features/
+
+# Experiment outputs that list individual documents
+experiments/results/error_*.csv
+experiments/results/later_*
+experiments/results/error_analysis.md
+experiments/results/novelty*
+experiments/results/eval_run.log

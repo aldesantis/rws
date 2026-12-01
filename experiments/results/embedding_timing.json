@@ -1,0 +1,24 @@
+{
+  "n_articles": 20,
+  "device": "mps",
+  "mean_words": 1586.85,
+  "median_words": 1491.0,
+  "B_content": {
+    "model": "BAAI/bge-m3",
+    "load_s": 3.2,
+    "total_s": 1.8,
+    "per_article_s": 0.09,
+    "chunks": 139
+  },
+  "C_styledistance": {
+    "model": "StyleDistance/styledistance",
+    "load_s": 0.7,
+    "total_s": 0.62,
+    "per_article_s": 0.031,
+    "chunks": 432
+  },
+  "D_stats": {
+    "total_s": 0.53,
+    "per_article_s": 0.026
+  }
+}

@@ -1,0 +1,76 @@
+[project]
+name = "readwise-scorer"
+version = "0.1.0"
+description = "Learn how you rate Readwise Reader documents, and predict it for the ones you haven't read."
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "Alessandro Desantis" }]
+requires-python = ">=3.12,<3.14"
+keywords = ["readwise", "reader", "reading", "recommendation", "embeddings"]
+classifiers = [
+  "Development Status :: 3 - Alpha",
+  "Environment :: Console",
+  "Intended Audience :: End Users/Desktop",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Topic :: Text Processing",
+]
+dependencies = [
+  "anthropic>=2.14.0",
+  "beautifulsoup4>=4.12",
+  "joblib>=1.4",
+  "lxml>=5",
+  "numpy>=1.26",
+  "pandas>=2.2",
+  "platformdirs>=4",
+  "pyarrow>=17",
+  "requests>=2.32",
+  "scikit-learn>=1.5",
+  "sentence-transformers>=6.3",
+  "torch>=2.15.0",
+]
+
+[project.urls]
+Repository = "https://github.com/aldesantis/rws"
+
+[project.scripts]
+rws = "readwise_scorer.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.8"]
+# Only needed to re-run the research in experiments/.
+experiments = ["langdetect>=1.0.9", "scipy>=1.13", "textstat>=0.7.13"]
+
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/readwise_scorer"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src", "tests", "README.md", "LICENSE", "CHANGELOG.md", "docs"]
+
+# CPU-only PyTorch on Linux keeps `uv sync` (and CI) small. macOS wheels already include MPS.
+# This applies to uv installs from this checkout only; `pip install readwise-scorer` is unaffected.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+extend-exclude = ["experiments"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+ignore = ["E501"]  # the formatter wraps code; prompt text stays on long lines
