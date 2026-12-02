@@ -127,7 +127,7 @@ class Variant:
 
 @dataclass
 class ScorerBundle:
-    """Everything `score` needs, saved as one joblib file."""
+    """Everything `predict-score` needs, saved as one joblib file."""
 
     label_tags: dict[str, str]
     base_rates: dict[str, float]

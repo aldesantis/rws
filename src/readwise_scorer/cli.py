@@ -5,6 +5,7 @@ from __future__ import annotations
 import argparse
 import os
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 import pandas as pd
@@ -60,34 +61,34 @@ def build_parser() -> argparse.ArgumentParser:
         )
     common(t, 10.0)
 
-    s = sub.add_parser("score", help="score unrated documents and optionally tag them")
-    s.add_argument(
-        "--locations",
-        type=_locations,
-        default=list(DEFAULT_LOCATIONS),
-        help="comma-separated Reader locations (default later)",
-    )
-    s.add_argument(
-        "--prefix",
-        default=DEFAULT_PREDICTION_PREFIX,
-        help="prediction tags are <prefix>low|medium|high (default pred-)",
-    )
-    s.add_argument("--apply", action="store_true", help="write the prediction tags to Reader (default: dry run)")
-    s.add_argument("--limit", type=int, default=0, help="with --apply, change at most this many documents")
-    s.add_argument("--rescore", action="store_true", help="also score documents that already have a prediction tag")
-    common(s, 5.0)
+    def predict(name: str, help: str, prefix: str, prefix_help: str) -> argparse.ArgumentParser:
+        """A predict-* command: dry run unless --apply, Claude unless --no-llm."""
+        sp = sub.add_parser(name, help=help)
+        sp.add_argument(
+            "--locations",
+            type=_locations,
+            default=list(DEFAULT_LOCATIONS),
+            help="comma-separated Reader locations (default later)",
+        )
+        sp.add_argument("--prefix", default=prefix, help=f"{prefix_help} (default {prefix})")
+        sp.add_argument("--apply", action="store_true", help="write the tags to Reader (default: dry run)")
+        sp.add_argument("--limit", type=int, default=0, help="with --apply, change at most this many documents")
+        common(sp, 5.0)
+        return sp
 
-    tp = sub.add_parser("topics", help="suggest topic tags for documents that have none")
-    tp.add_argument(
-        "--locations",
-        type=_locations,
-        default=list(DEFAULT_LOCATIONS),
-        help="comma-separated Reader locations (default later)",
+    s = predict(
+        "predict-score",
+        "predict a rating for unrated documents and optionally tag them",
+        DEFAULT_PREDICTION_PREFIX,
+        "prediction tags are <prefix>low|medium|high",
     )
-    tp.add_argument("--prefix", default="topic-", help="topic tags start with this (default topic-)")
-    tp.add_argument("--apply", action="store_true", help="add the topic tags in Reader (default: dry run)")
-    tp.add_argument("--limit", type=int, default=0, help="with --apply, change at most this many documents")
-    common(tp, 5.0)
+    s.add_argument("--rescore", action="store_true", help="also score documents that already have a prediction tag")
+    predict(
+        "predict-topics",
+        "predict topic tags for documents that have none and optionally tag them",
+        "topic-",
+        "topic tags start with this",
+    )
 
     return p
 
@@ -123,14 +124,29 @@ def cmd_train(args, paths: Paths) -> None:
             print(f"  {name:28s} high vs rest {v.cv['auc_high']:.3f}   low vs rest {v.cv['auc_low']:.3f}")
 
 
-def cmd_score(args, paths: Paths) -> None:
+def _write_tags(ctx, args, plan: Callable[[], list[dict]]) -> None:
+    """Write the planned tag updates with --apply; otherwise say it was a dry run."""
+    if not args.apply:
+        print("\nDry run: nothing was written to Reader. Re-run with --apply to tag.")
+        return
+    updates = plan()
+    if args.limit:
+        updates = updates[: args.limit]
+    print(f"{len(updates)} documents need a tag change")
+    ctx.client.set_tags(updates)
+
+
+def cmd_predict_score(args, paths: Paths) -> None:
     from .model import ScorerBundle
     from .pipeline import current_tags, plan_tag_updates, prediction_tags, score
 
     if not paths.model.exists():
         raise UsageError(f"no model at {paths.model}; run `rws train` first")
     bundle = ScorerBundle.load(paths.model)
-    use_llm = not args.no_llm and bundle.full is not None
+    use_llm = not args.no_llm
+    if use_llm and bundle.full is None:
+        print("The model was trained with --no-llm, so Claude isn't used; run `rws train` to use it.")
+        use_llm = False
     if use_llm:
         _need_anthropic(args)
     ctx = _context(paths)
@@ -149,17 +165,11 @@ def cmd_score(args, paths: Paths) -> None:
     names = prediction_tags(args.prefix)
     print(f"\nWrote {paths.predictions}")
     print(pred.assign(tag=pred["band"].map(names))["tag"].value_counts().to_string())
-    if not args.apply:
-        print("\nDry run: nothing was written to Reader. Re-run with --apply to tag.")
-        return
-    updates = plan_tag_updates(pred, current_tags(ctx, args.locations), set(bundle.label_tags.values()), args.prefix)
-    if args.limit:
-        updates = updates[: args.limit]
-    print(f"{len(updates)} documents need a tag change")
-    ctx.client.set_tags(updates)
+    label_tags = set(bundle.label_tags.values())
+    _write_tags(ctx, args, lambda: plan_tag_updates(pred, current_tags(ctx, args.locations), label_tags, args.prefix))
 
 
-def cmd_topics(args, paths: Paths) -> None:
+def cmd_predict_topics(args, paths: Paths) -> None:
     from .pipeline import current_tags
     from .topics import plan_topic_updates, suggest
 
@@ -172,17 +182,10 @@ def cmd_topics(args, paths: Paths) -> None:
         return
     print(f"\nWrote {paths.topic_predictions}")
     print(pd.Series([t for ts in pred["topics"] for t in ts]).value_counts().to_string())
-    if not args.apply:
-        print("\nDry run: nothing was written to Reader. Re-run with --apply to tag.")
-        return
-    updates = plan_topic_updates(pred, current_tags(ctx, args.locations), args.prefix)
-    if args.limit:
-        updates = updates[: args.limit]
-    print(f"{len(updates)} documents need topic tags")
-    ctx.client.set_tags(updates)
+    _write_tags(ctx, args, lambda: plan_topic_updates(pred, current_tags(ctx, args.locations), args.prefix))
 
 
-COMMANDS = {"train": cmd_train, "score": cmd_score, "topics": cmd_topics}
+COMMANDS = {"train": cmd_train, "predict-score": cmd_predict_score, "predict-topics": cmd_predict_topics}
 
 
 def main(argv: list[str] | None = None) -> int:

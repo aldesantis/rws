@@ -36,12 +36,12 @@ uv tool install git+https://github.com/aldesantis/rws   # or: pipx install git+h
 
 ```sh
 export READWISE_ACCESS_TOKEN=...
-export ANTHROPIC_API_KEY=...          # skip with --no-llm
+export ANTHROPIC_API_KEY=...         # skip with --no-llm
 
-rws train                             # fit on your rated documents; prints cross-validated AUC
-rws score                             # dry run: score your Later queue, write predictions.csv
-rws score --apply --limit 5           # tag 5 documents, then check them in Reader
-rws score --apply                     # tag everything
+rws train                            # fit on your rated documents; prints cross-validated AUC
+rws predict-score                    # dry run: score your Later queue, write predictions.csv
+rws predict-score --apply --limit 5  # tag 5 documents, then check them in Reader
+rws predict-score --apply            # tag everything
 ```
 
 Re-run `rws train` whenever you've rated a batch of new documents. Each document is embedded and judged once, so retraining only pays for new ones.
@@ -51,8 +51,8 @@ Re-run `rws train` whenever you've rated a batch of new documents. Each document
 | Command | What it does |
 |---|---|
 | `rws train` | Downloads your rated documents, embeds them, asks Claude to judge them, and fits the model. `--low-tag`, `--medium-tag` and `--high-tag` set your rating tags. |
-| `rws score` | Scores unrated documents in `--locations` (default `later`; also `new`, `shortlist`, `archive`, `feed`). It writes `predictions.csv` with the score, band and Claude's one-line reason. Documents that already have a prediction tag are skipped unless you pass `--rescore`. `--apply` writes the tags, and `--prefix` changes them from `pred-`. |
-| `rws topics` | Suggests topic tags (`topic-*` by default) for documents with none, using only the topics already in your archive. Claude picks them by default; `--no-llm` trains a classifier instead. |
+| `rws predict-score` | Scores unrated documents in `--locations` (default `later`; also `new`, `shortlist`, `archive`, `feed`). It writes `predictions.csv` with the score, band and Claude's one-line reason. Documents that already have a prediction tag are skipped unless you pass `--rescore`. `--apply` writes the tags, and `--prefix` changes them from `pred-`. |
+| `rws predict-topics` | Suggests topic tags (`topic-*` by default) for documents with none, using only the topics already in your archive. Claude picks them by default; `--no-llm` trains a classifier instead. |
 
 **Shared options:**
 
