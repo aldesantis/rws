@@ -74,6 +74,7 @@ def build_parser() -> argparse.ArgumentParser:
     )
     s.add_argument("--apply", action="store_true", help="write the prediction tags to Reader (default: dry run)")
     s.add_argument("--limit", type=int, default=0, help="with --apply, change at most this many documents")
+    s.add_argument("--rescore", action="store_true", help="also score documents that already have a prediction tag")
     common(s, 5.0)
 
     tp = sub.add_parser("topics", help="suggest topic tags for documents that have none")
@@ -134,7 +135,16 @@ def cmd_score(args, paths: Paths) -> None:
     if use_llm:
         _need_anthropic(args)
     ctx = _context(paths)
-    pred = score(ctx, bundle, args.locations, use_llm=use_llm, max_spend=args.max_spend, refresh=not args.cached)
+    pred = score(
+        ctx,
+        bundle,
+        args.locations,
+        use_llm=use_llm,
+        max_spend=args.max_spend,
+        refresh=not args.cached,
+        prefix=args.prefix,
+        rescore=args.rescore,
+    )
     if pred.empty:
         return
     names = prediction_tags(args.prefix)

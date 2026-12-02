@@ -40,6 +40,20 @@ def test_train_and_score_end_to_end(tmp_path):
     assert Paths(tmp_path).predictions.exists()
 
 
+def test_score_skips_predicted_unless_rescore(tmp_path):
+    later = [
+        make_doc("new", "great " * 30, location="later"),
+        make_doc("predicted", "bad " * 30, location="later", tags=["pred-low"]),
+        make_doc("other-prefix", "bad " * 30, location="later", tags=["mine-low"]),
+    ]
+    ctx = context(tmp_path, rated_library() + later)
+    bundle = train(ctx, DEFAULT_LABEL_TAGS, use_llm=False, max_spend=0)
+    assert set(score(ctx, bundle, ["later"], use_llm=False, max_spend=0)["id"]) == {"new", "other-prefix"}
+    assert set(score(ctx, bundle, ["later"], use_llm=False, max_spend=0, prefix="mine-")["id"]) == {"new", "predicted"}
+    rescored = score(ctx, bundle, ["later"], use_llm=False, max_spend=0, rescore=True)
+    assert set(rescored["id"]) == {"new", "predicted", "other-prefix"}
+
+
 def test_train_without_llm(tmp_path):
     ctx = context(tmp_path, rated_library())
     bundle = train(ctx, DEFAULT_LABEL_TAGS, use_llm=False, max_spend=0)

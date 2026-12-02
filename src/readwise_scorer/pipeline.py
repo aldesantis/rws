@@ -13,7 +13,7 @@ from .embed import Embedder, EmbeddingCache
 from .judge import Judge, SpendLedger
 from .model import FALLBACK, FULL, LABELS, ScorerBundle, base_rates, check_labels, design_matrix, fit_variant
 from .readwise import ReadwiseClient
-from .settings import Paths
+from .settings import DEFAULT_PREDICTION_PREFIX, Paths
 
 Log = Callable[[str], None]
 
@@ -122,10 +122,21 @@ def score(
     max_spend: float,
     refresh: bool = True,
     anthropic_client=None,
+    prefix: str = DEFAULT_PREDICTION_PREFIX,
+    rescore: bool = False,
 ) -> pd.DataFrame:
-    """Score every document in `locations` that has no rating tag. Writes and returns the predictions."""
+    """Score every document in `locations` that has no rating tag. Writes and returns the predictions.
+
+    Documents that already carry a `<prefix><band>` tag are skipped unless `rescore` is set.
+    """
     label_set = set(bundle.label_tags.values())
     found = [d for d in fetch_locations(ctx, locations, refresh) if not set(docs_mod.tag_names(d)) & label_set]
+    if not rescore:
+        ours = set(prediction_tags(prefix).values())
+        unscored = [d for d in found if not set(docs_mod.tag_names(d)) & ours]
+        if len(unscored) < len(found):
+            ctx.log(f"  skipped {len(found) - len(unscored)} documents that already have a prediction tag (--rescore)")
+        found = unscored
     ctx.log(f"{len(found)} unrated documents")
     lib = docs_mod.to_frame(found)
     columns = ["id", "title", "site_name", "location", "url", "score", "band", "model", "reason"]
