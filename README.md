@@ -71,7 +71,7 @@ Run `rws <command> --help` for the rest.
 
 ## Data and privacy
 
-Everything `rws` stores stays in its data directory: downloaded documents, embeddings, Claude's judgements, the model and the spend ledger. The default is your platform's user data folder (for example `~/Library/Application Support/rws` on macOS). Override it with `--data-dir` or `RWS_DATA_DIR`.
+Everything `rws` stores stays in its data directory: downloaded documents, embeddings, Claude's judgements, and the model. The default is your platform's user data folder (for example `~/Library/Application Support/rws` on macOS). Override it with `--data-dir` or `RWS_DATA_DIR`.
 
 - Your Readwise token is only sent to Readwise.
 - With Claude enabled, each document's metadata and opening text are sent to the Anthropic API.

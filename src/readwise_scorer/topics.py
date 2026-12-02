@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 from . import documents as docs_mod
-from .judge import BudgetExceeded, SpendLedger, anthropic_client, format_article
+from .judge import BudgetExceeded, anthropic_client, format_article
 from .pipeline import Context, fetch_locations
 
 MODEL = "claude-sonnet-5-5"
@@ -59,7 +59,6 @@ def claude_topics(
     topics: list[str],
     prefix: str,
     cache_path: Path,
-    ledger: SpendLedger,
     max_spend: float,
     client=None,
     log=print,
@@ -88,7 +87,7 @@ def claude_topics(
         }
         cl = client or anthropic_client()
 
-        def call(row: pd.Series) -> tuple[str, list[str] | None, dict]:
+        def call(row: pd.Series) -> tuple[str, list[str] | None]:
             msg = cl.messages.create(
                 model=MODEL,
                 max_tokens=300,
@@ -97,22 +96,20 @@ def claude_topics(
                 system=[{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}],
                 messages=[{"role": "user", "content": format_article(row, ARTICLE_TOKENS)}],
             )
-            usage = msg.usage.to_dict()
             if msg.stop_reason != "end_turn":
                 log(f"  {row['id']}: stopped with {msg.stop_reason}, left untagged")
-                return row["id"], None, usage
+                return row["id"], None
             text = next(b.text for b in msg.content if b.type == "text")
             tags = [t for t in dict.fromkeys(json.loads(text)["tags"]) if t in topics][:MAX_TOPICS]
-            return row["id"], tags or None, usage
+            return row["id"], tags or None
 
         rows = [r for _, r in todo.iterrows()]
         results = [call(rows[0])]  # writes the prompt cache before the parallel calls
         with ThreadPoolExecutor(8) as pool:
             results += list(pool.map(call, rows[1:]))
-        ledger.record(f"topic tags ({len(results)} documents)", [u for _, _, u in results], batch=False)
         cache_path.parent.mkdir(parents=True, exist_ok=True)
         with cache_path.open("a") as f:
-            for doc_id, tags, _ in results:
+            for doc_id, tags in results:
                 if tags:
                     f.write(json.dumps({"id": doc_id, "prompt": key, "tags": tags}) + "\n")
                     cache[doc_id] = tags
@@ -225,7 +222,6 @@ def suggest(
             topics,
             prefix,
             ctx.paths.topics / "claude.jsonl",
-            SpendLedger(ctx.paths.spend),
             max_spend,
             client=anthropic_client,
             log=ctx.log,

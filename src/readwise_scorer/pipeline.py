@@ -10,7 +10,7 @@ import pandas as pd
 
 from . import documents as docs_mod
 from .embed import Embedder, EmbeddingCache
-from .judge import Judge, SpendLedger
+from .judge import Judge
 from .model import FALLBACK, FULL, LABELS, ScorerBundle, base_rates, check_labels, design_matrix, fit_variant
 from .readwise import ReadwiseClient
 from .settings import DEFAULT_PREDICTION_PREFIX, Paths
@@ -31,7 +31,7 @@ class Context:
         return EmbeddingCache(self.paths.embeddings, self.embedder)
 
     def judge(self, rates: dict[str, float], client=None) -> Judge:
-        return Judge(self.paths.judgements, rates, SpendLedger(self.paths.spend), client=client, log=self.log)
+        return Judge(self.paths.judgements, rates, client=client, log=self.log)
 
 
 # ---------------------------------------------------------------------- fetching

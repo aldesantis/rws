@@ -42,10 +42,6 @@ class Paths:
         return self.root / "model.joblib"
 
     @property
-    def spend(self) -> Path:
-        return self.root / "spend.json"
-
-    @property
     def predictions(self) -> Path:
         return self.root / "predictions.csv"
 

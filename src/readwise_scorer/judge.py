@@ -8,8 +8,8 @@ one-sentence reason travels with the score as its explanation.
 The prompt contains no labelled examples, only your label base rates (rounded to 5%), so the
 judgements never leak training labels. Requests go through the Message Batches API (half
 price), with the system prompt cached. Results are stored by prompt and document id, so a
-document is judged once per prompt. Every response's cost is written to a spend ledger, and
-each run refuses to start if its conservative estimate exceeds the run's spending cap.
+document is judged once per prompt. Each run refuses to start if its conservative cost
+estimate exceeds the run's spending cap.
 """
 
 from __future__ import annotations
@@ -19,7 +19,6 @@ import json
 import re
 import time
 from collections.abc import Callable
-from datetime import UTC, datetime
 from pathlib import Path
 
 import numpy as np
@@ -185,59 +184,6 @@ def parse_message(msg: dict) -> tuple[dict | None, str]:
     return out, ""
 
 
-# ---------------------------------------------------------------------- spend
-
-
-def usage_cost(usage: dict, batch: bool) -> float:
-    cc = usage.get("cache_creation") or {}
-    cw5, cw1h = cc.get("ephemeral_5m_input_tokens"), cc.get("ephemeral_1h_input_tokens")
-    if cw5 is None and cw1h is None:  # unknown split: assume the dearer 1-hour write
-        cw5, cw1h = 0, usage.get("cache_creation_input_tokens") or 0
-    tokens = {
-        "in": usage.get("input_tokens") or 0,
-        "out": usage.get("output_tokens") or 0,
-        "cache_read": usage.get("cache_read_input_tokens") or 0,
-        "cw5": cw5 or 0,
-        "cw1h": cw1h or 0,
-    }
-    cost = sum(tokens[k] * PRICES[k] for k in tokens) / 1e6
-    return cost * (0.5 if batch else 1.0)
-
-
-class SpendLedger:
-    """Every API call's cost, appended to a JSON file."""
-
-    def __init__(self, path: Path):
-        self.path = path
-
-    def load(self) -> dict:
-        if self.path.exists():
-            return json.loads(self.path.read_text())
-        return {"total_usd": 0.0, "entries": []}
-
-    @property
-    def total(self) -> float:
-        return float(self.load()["total_usd"])
-
-    def record(self, label: str, usages: list[dict], batch: bool) -> float:
-        cost = sum(usage_cost(u, batch) for u in usages)
-        ledger = self.load()
-        ledger["entries"].append(
-            {
-                "ts": datetime.now(UTC).isoformat(timespec="seconds"),
-                "label": label,
-                "model": MODEL,
-                "batch": batch,
-                "n_responses": len(usages),
-                "cost_usd": round(cost, 4),
-            }
-        )
-        ledger["total_usd"] = round(sum(e["cost_usd"] for e in ledger["entries"]), 4)
-        self.path.parent.mkdir(parents=True, exist_ok=True)
-        self.path.write_text(json.dumps(ledger, indent=2))
-        return cost
-
-
 # ---------------------------------------------------------------------- judging
 
 
@@ -254,7 +200,6 @@ class Judge:
         self,
         directory: Path,
         base_rates: dict[str, float],
-        ledger: SpendLedger,
         client=None,
         poll_seconds: float = 60,
         log: Callable[[str], None] = print,
@@ -264,7 +209,6 @@ class Judge:
         self.directory = directory
         self.path = directory / f"{self.prompt_id}.jsonl"
         self.batches_path = directory / "pending_batches.json"
-        self.ledger = ledger
         self._client = client
         self.poll_seconds = poll_seconds
         self._log = log
@@ -350,23 +294,20 @@ class Judge:
             rc = b.request_counts
             self._log(f"  batch {batch_id}: {rc.processing} processing, {rc.succeeded} done, {rc.errored} errored")
             time.sleep(self.poll_seconds)
-        usages, records, failed = [], [], []
+        records, failed = [], []
         for res in self.client.messages.batches.results(batch_id):
             r = res.to_dict()
             cid = r["custom_id"]
             if r["result"]["type"] == "succeeded":
-                msg = r["result"]["message"]
-                usages.append(msg.get("usage") or {})
-                judgement, error = parse_message(msg)
+                judgement, error = parse_message(r["result"]["message"])
             else:
                 judgement, error = None, r["result"]["type"]
             records.append({"id": cid, "judgement": judgement, "error": error})
             if judgement is None:
                 failed.append(cid)
         self._append(records)
-        cost = self.ledger.record(f"batch {batch_id}", usages, batch=True)
         self._set_pending(None)
-        self._log(f"  {len(records) - len(failed)} judged, {len(failed)} failed, ${cost:.2f}")
+        self._log(f"  {len(records) - len(failed)} judged, {len(failed)} failed")
         return failed
 
     def _retry(self, ids: list[str], params: dict[str, dict]) -> None:
@@ -377,7 +318,6 @@ class Judge:
                 except Exception as e:  # noqa: BLE001 - one document's failure shouldn't stop the run
                     self._log(f"  retry of {cid} failed: {e!r}")
                     continue
-                self.ledger.record(f"retry {cid}", [msg.get("usage") or {}], batch=False)
                 judgement, error = parse_message(msg)
                 self._append([{"id": cid, "judgement": judgement, "error": error}])
                 if judgement:

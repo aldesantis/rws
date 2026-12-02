@@ -66,12 +66,6 @@ def test_parse_message_clips_and_extracts_json():
     assert j.parse_message({"stop_reason": "refusal"}) == (None, "refusal")
 
 
-def test_usage_cost_halves_for_batches():
-    usage = {"input_tokens": 1_000_000, "output_tokens": 100_000}
-    assert j.usage_cost(usage, batch=False) == pytest.approx(3.0)
-    assert j.usage_cost(usage, batch=True) == pytest.approx(1.5)
-
-
 def _docs(n):
     return pd.DataFrame(
         {
@@ -89,20 +83,18 @@ def _docs(n):
 
 def test_judge_batches_once_and_caches(tmp_path):
     client = FakeAnthropic()
-    ledger = j.SpendLedger(tmp_path / "spend.json")
-    judge = j.Judge(tmp_path, RATES, ledger, client=client, poll_seconds=0, log=lambda *_: None)
+    judge = j.Judge(tmp_path, RATES, client=client, poll_seconds=0, log=lambda *_: None)
     first = judge.judge(_docs(4), max_spend=5)
     second = judge.judge(_docs(4), max_spend=5)
     assert len(client.submitted) == 1 and len(client.submitted[0]) == 4
     assert first.equals(second)
     assert set(first.columns) == {"id", *j.NUMERIC_FIELDS, "reason"}
     assert first.set_index("id").loc["d1", "p_high"] == 70
-    assert ledger.total > 0
 
 
 def test_judge_refuses_over_budget(tmp_path):
     client = FakeAnthropic()
-    judge = j.Judge(tmp_path, RATES, j.SpendLedger(tmp_path / "s.json"), client=client, log=lambda *_: None)
+    judge = j.Judge(tmp_path, RATES, client=client, log=lambda *_: None)
     with pytest.raises(j.BudgetExceeded):
         judge.judge(_docs(10), max_spend=0.0001)
     assert client.submitted == []
@@ -110,7 +102,7 @@ def test_judge_refuses_over_budget(tmp_path):
 
 def test_judge_collects_an_interrupted_batch_then_submits_the_rest(tmp_path):
     client = FakeAnthropic()
-    judge = j.Judge(tmp_path, RATES, j.SpendLedger(tmp_path / "s.json"), client=client, log=lambda *_: None)
+    judge = j.Judge(tmp_path, RATES, client=client, log=lambda *_: None)
     docs = _docs(4)
     judge._submit({str(r["id"]): j.request_params(judge.system, r) for _, r in docs.head(2).iterrows()})
     out = judge.judge(docs, max_spend=5)  # resumes the pending batch, then judges d2 and d3

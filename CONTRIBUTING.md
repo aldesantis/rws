@@ -17,4 +17,4 @@ The tests use fakes for Readwise, Claude and the embedding model, so they need n
 - **No real data in the repository.** Never commit Readwise documents, titles, embeddings, judgements or models, even in test fixtures. Build fixtures from made-up documents, like `tests/conftest.py` does.
 - **No surprise writes.** Anything that changes a user's Reader library must stay behind `--apply`, and must never touch documents the user rated by hand.
 - **Changing the method** (features, model, prompt) needs evidence. Show the effect on cross-validated AUC, ideally under the three evaluation schemes in `experiments/`. Note that changing the Claude prompt invalidates every stored judgement.
-- **Keep spending visible.** Every Claude call goes through the spend ledger and respects `--max-spend`.
+- **Keep spending capped.** Every Claude call is estimated up front and respects `--max-spend`.
