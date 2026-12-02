@@ -19,8 +19,3 @@ def test_locations_are_validated():
     with pytest.raises(SystemExit):
         build_parser().parse_args(["score", "--locations", "later,inbox"])
     assert build_parser().parse_args(["score", "--locations", "later, new"]).locations == ["later", "new"]
-
-
-def test_spend_with_no_history(tmp_path, capsys):
-    assert main(["--data-dir", str(tmp_path), "spend"]) == 0
-    assert "Total: $0.00" in capsys.readouterr().out

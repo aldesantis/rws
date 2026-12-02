@@ -53,7 +53,6 @@ Re-run `rws train` whenever you've rated a batch of new documents. Each document
 | `rws train` | Downloads your rated documents, embeds them, asks Claude to judge them, and fits the model. `--low-tag`, `--medium-tag` and `--high-tag` set your rating tags. |
 | `rws score` | Scores unrated documents in `--locations` (default `later`; also `new`, `shortlist`, `archive`, `feed`). It writes `predictions.csv` with the score, band and Claude's one-line reason. Documents that already have a prediction tag are skipped unless you pass `--rescore`. `--apply` writes the tags, and `--prefix` changes them from `pred-`. |
 | `rws topics` | Suggests topic tags (`topic-*` by default) for documents with none, using only the topics already in your archive. Claude picks them by default; `--no-llm` trains a classifier instead. |
-| `rws spend` | Shows what `rws` has spent on Claude. |
 
 **Shared options:**
 

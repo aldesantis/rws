@@ -10,7 +10,7 @@ from pathlib import Path
 import pandas as pd
 
 from . import __version__
-from .judge import BudgetExceeded, SpendLedger
+from .judge import BudgetExceeded
 from .readwise import ReadwiseClient, ReadwiseError
 from .settings import DEFAULT_LABEL_TAGS, DEFAULT_LOCATIONS, DEFAULT_PREDICTION_PREFIX, Paths, default_data_dir
 
@@ -89,7 +89,6 @@ def build_parser() -> argparse.ArgumentParser:
     tp.add_argument("--limit", type=int, default=0, help="with --apply, change at most this many documents")
     common(tp, 5.0)
 
-    sub.add_parser("spend", help="show what rws has spent on Claude")
     return p
 
 
@@ -183,14 +182,7 @@ def cmd_topics(args, paths: Paths) -> None:
     ctx.client.set_tags(updates)
 
 
-def cmd_spend(args, paths: Paths) -> None:
-    ledger = SpendLedger(paths.spend).load()
-    for e in ledger["entries"][-20:]:
-        print(f"{e['ts']}  ${e['cost_usd']:8.4f}  {e['label']}")
-    print(f"Total: ${ledger['total_usd']:.2f}")
-
-
-COMMANDS = {"train": cmd_train, "score": cmd_score, "topics": cmd_topics, "spend": cmd_spend}
+COMMANDS = {"train": cmd_train, "score": cmd_score, "topics": cmd_topics}
 
 
 def main(argv: list[str] | None = None) -> int:
