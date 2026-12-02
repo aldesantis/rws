@@ -24,7 +24,6 @@ dependencies = [
   "lxml>=5",
   "numpy>=1.26",
   "pandas>=2.2",
-  "platformdirs>=4",
   "pyarrow>=17",
   "requests>=2.32",
   "scikit-learn>=1.5",

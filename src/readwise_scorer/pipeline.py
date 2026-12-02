@@ -154,7 +154,7 @@ def score(
         pred["reason"] = None
     pred = pred[columns].sort_values("score", ascending=False).reset_index(drop=True)
     pred["score"] = pred["score"].round(4)
-    ctx.paths.root.mkdir(parents=True, exist_ok=True)
+    ctx.paths.state.mkdir(parents=True, exist_ok=True)
     pred.to_csv(ctx.paths.predictions, index=False)
     return pred
 

@@ -40,3 +40,25 @@ def test_write_tags_applies_up_to_the_limit():
     ctx = SimpleNamespace(client=SimpleNamespace(set_tags=written.extend))
     _write_tags(ctx, SimpleNamespace(apply=True, limit=2), lambda: [{"id": "a"}, {"id": "b"}, {"id": "c"}])
     assert written == [{"id": "a"}, {"id": "b"}]
+
+
+def test_paths_follow_xdg(monkeypatch, tmp_path):
+    from readwise_scorer.settings import Paths
+
+    monkeypatch.delenv("RWS_DATA_DIR", raising=False)
+    monkeypatch.setenv("HOME", str(tmp_path))
+    monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
+    monkeypatch.setenv("XDG_CACHE_HOME", "relative/is/ignored")
+    monkeypatch.delenv("XDG_DATA_HOME", raising=False)
+    paths = Paths.default()
+    assert paths.judgements == tmp_path / "state" / "rws" / "judgements"
+    assert paths.raw == tmp_path / ".cache" / "rws" / "raw"
+    assert paths.model == tmp_path / ".local" / "share" / "rws" / "model.joblib"
+
+
+def test_rws_data_dir_keeps_everything_together(monkeypatch, tmp_path):
+    from readwise_scorer.settings import Paths
+
+    monkeypatch.setenv("RWS_DATA_DIR", str(tmp_path))
+    paths = Paths.default()
+    assert {paths.data, paths.state, paths.cache} == {tmp_path}

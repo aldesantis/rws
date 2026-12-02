@@ -232,7 +232,7 @@ def suggest(
     pred["topics"] = pred["id"].map(tags)
     pred = pred.dropna(subset=["topics"])
     pred = pred[pred["topics"].map(len) > 0].reset_index(drop=True)
-    ctx.paths.root.mkdir(parents=True, exist_ok=True)
+    ctx.paths.state.mkdir(parents=True, exist_ok=True)
     pred.assign(topics=pred["topics"].str.join(" ")).to_csv(ctx.paths.topic_predictions, index=False)
     return pred[columns]
 

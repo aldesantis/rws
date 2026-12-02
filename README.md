@@ -59,7 +59,7 @@ Re-run `rws train` whenever you've rated a batch of new documents. Each document
 - `--no-llm`: content and length only, with no API calls.
 - `--max-spend`: the Claude spending cap for the run, in USD. A run that would exceed it stops before sending anything.
 - `--cached`: reuse the last Readwise download.
-- `--data-dir`: where `rws` keeps its data.
+- `--data-dir`: keep all of `rws`'s files in this one folder.
 
 Run `rws <command> --help` for the rest.
 
@@ -71,7 +71,13 @@ Run `rws <command> --help` for the rest.
 
 ## Data and privacy
 
-Everything `rws` stores stays in its data directory: downloaded documents, embeddings, Claude's judgements, and the model. The default is your platform's user data folder (for example `~/Library/Application Support/rws` on macOS). Override it with `--data-dir` or `RWS_DATA_DIR`.
+`rws` stores its files in the XDG base directories:
+
+- `$XDG_DATA_HOME/rws` (default `~/.local/share/rws`): the model.
+- `$XDG_STATE_HOME/rws` (default `~/.local/state/rws`): Claude's judgements and topic picks, which cost money to redo, and the predictions CSVs.
+- `$XDG_CACHE_HOME/rws` (default `~/.cache/rws`): Readwise downloads and embeddings, which are safe to delete.
+
+To keep everything in one folder instead, pass `--data-dir` or set `RWS_DATA_DIR`.
 
 - Your Readwise token is only sent to Readwise.
 - With Claude enabled, each document's metadata and opening text are sent to the Anthropic API.

@@ -7,7 +7,7 @@ from .conftest import FakeAnthropic, FakeEmbedder, FakeReadwise, make_doc, rated
 
 
 def context(tmp_path, docs):
-    return Context(paths=Paths(tmp_path), client=FakeReadwise(docs), log=lambda *_: None, embedder=FakeEmbedder())
+    return Context(paths=Paths.under(tmp_path), client=FakeReadwise(docs), log=lambda *_: None, embedder=FakeEmbedder())
 
 
 def test_fetch_labelled_skips_conflicts_and_highlights(tmp_path):
@@ -30,14 +30,14 @@ def test_train_and_score_end_to_end(tmp_path):
     claude = FakeAnthropic()
     bundle = train(ctx, DEFAULT_LABEL_TAGS, use_llm=True, max_spend=5, anthropic_client=claude)
     assert bundle.full is not None and bundle.full.cv["auc_high"] > 0.8
-    assert Paths(tmp_path).model.exists()
+    assert Paths.under(tmp_path).model.exists()
 
     pred = score(ctx, bundle, ["later"], use_llm=True, max_spend=5, anthropic_client=claude)
     assert pred["id"].tolist() == ["new-great", "new-bad"]
     assert pred["band"].tolist() == [2, 0]
     assert set(pred["model"]) == {"B+L+LLM"} and pred["reason"].notna().all()
     assert len(claude.submitted) == 2  # one batch for training, one for the two new documents
-    assert Paths(tmp_path).predictions.exists()
+    assert Paths.under(tmp_path).predictions.exists()
 
 
 def test_score_skips_predicted_unless_rescore(tmp_path):

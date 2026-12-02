@@ -13,12 +13,15 @@ import pandas as pd
 from . import __version__
 from .judge import BudgetExceeded
 from .readwise import ReadwiseClient, ReadwiseError
-from .settings import DEFAULT_LABEL_TAGS, DEFAULT_LOCATIONS, DEFAULT_PREDICTION_PREFIX, Paths, default_data_dir
+from .settings import DEFAULT_LABEL_TAGS, DEFAULT_LOCATIONS, DEFAULT_PREDICTION_PREFIX, Paths
 
 EPILOG = """environment:
   READWISE_ACCESS_TOKEN  required; get one at https://readwise.io/access_token
   ANTHROPIC_API_KEY      required unless --no-llm
-  RWS_DATA_DIR           where rws keeps downloads, embeddings, judgements and the model"""
+  RWS_DATA_DIR           keep everything in this one folder instead of the XDG directories
+  XDG_DATA_HOME          the model goes in $XDG_DATA_HOME/rws (default ~/.local/share/rws)
+  XDG_STATE_HOME         judgements and predictions go in $XDG_STATE_HOME/rws (default ~/.local/state/rws)
+  XDG_CACHE_HOME         downloads and embeddings go in $XDG_CACHE_HOME/rws (default ~/.cache/rws)"""
 
 
 class UsageError(Exception):
@@ -42,7 +45,12 @@ def build_parser() -> argparse.ArgumentParser:
         formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
-    p.add_argument("--data-dir", type=Path, default=None, help="default: $RWS_DATA_DIR or your user data folder")
+    p.add_argument(
+        "--data-dir",
+        type=Path,
+        default=None,
+        help="keep everything in this one folder (default: $RWS_DATA_DIR, else the XDG directories)",
+    )
     sub = p.add_subparsers(dest="command", required=True)
 
     def common(sp: argparse.ArgumentParser, spend: float) -> None:
@@ -190,7 +198,7 @@ COMMANDS = {"train": cmd_train, "predict-score": cmd_predict_score, "predict-top
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    paths = Paths(args.data_dir or default_data_dir())
+    paths = Paths.under(args.data_dir) if args.data_dir else Paths.default()
     try:
         COMMANDS[args.command](args, paths)
     except (UsageError, ReadwiseError, BudgetExceeded, ValueError) as e:
